@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "nodemon src/index.js",
-    "start": "node src/index.js"
+    "start": "node src/index.js",
+    "start:demo": "node src/index.js --demo"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",

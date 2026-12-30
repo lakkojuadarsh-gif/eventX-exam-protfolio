@@ -9,6 +9,7 @@ export default function EventsPage() {
   const { session, user } = useAuth();
   const [events, setEvents] = useState([]);
   const [registeredIds, setRegisteredIds] = useState([]);
+  const [demoMode, setDemoMode] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
   const [notice, setNotice] = useState(null);
@@ -16,11 +17,19 @@ export default function EventsPage() {
   async function load() {
     setLoading(true);
     try {
-      const [eventResult, registrationResult] = await Promise.all([
-        apiRequest('/api/events'),
-        session ? apiRequest('/api/registrations/me', { token: session.access_token }) : Promise.resolve({ registrations: [] })
-      ]);
+      const eventResult = await apiRequest('/api/events');
       setEvents(eventResult.events);
+      const isDemoMode = eventResult.source === 'demo';
+      setDemoMode(isDemoMode);
+      if (isDemoMode) {
+        setRegisteredIds([]);
+        setNotice({ type: 'warning', text: 'Demo mode: these sample hackathons are view-only. Configure valid Supabase credentials to enable registrations.' });
+        return;
+      }
+
+      const registrationResult = session
+        ? await apiRequest('/api/registrations/me', { token: session.access_token })
+        : { registrations: [] };
       setRegisteredIds(registrationResult.registrations.map((item) => item.event_id));
     } catch (error) {
       setNotice({ type: 'error', text: error.message });
@@ -32,6 +41,7 @@ export default function EventsPage() {
   useEffect(() => { load(); }, [session?.access_token]);
 
   async function register(eventId) {
+    if (demoMode) return;
     if (!session) {
       window.location.href = '/login';
       return;
@@ -80,8 +90,8 @@ export default function EventsPage() {
           <div><p className="text-sm font-bold uppercase tracking-widest text-blue-600">Explore</p><h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">Upcoming hackathons</h2><p className="mt-2 text-sm text-slate-500">Find an event, register, and get your team ready.</p></div>
           {user && <Link to="/dashboard" className="text-sm font-bold text-blue-700 hover:underline">View my dashboard <ArrowRight size={14} className="inline" /></Link>}
         </div>
-        {notice && <div role="status" className={`mb-6 rounded-xl border px-4 py-3 text-sm font-medium ${notice.type === 'success' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-700'}`}>{notice.text}</div>}
-        {loading ? <div className="py-16 text-center text-sm text-slate-500">Loading events…</div> : events.length ? <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">{events.map((event) => <EventCard key={event.id} event={event} registered={registeredIds.includes(event.id)} onRegister={register} busy={busyId === event.id} />)}</div> : <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center text-slate-500">No events are available right now.</div>}
+        {notice && <div role="status" className={`mb-6 rounded-xl border px-4 py-3 text-sm font-medium ${notice.type === 'success' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : notice.type === 'warning' ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-rose-200 bg-rose-50 text-rose-700'}`}>{notice.text}</div>}
+        {loading ? <div className="py-16 text-center text-sm text-slate-500">Loading events…</div> : events.length ? <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">{events.map((event) => <EventCard key={event.id} event={event} registered={registeredIds.includes(event.id)} onRegister={register} busy={busyId === event.id} registrationEnabled={!demoMode} />)}</div> : <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center text-slate-500">No events are available right now.</div>}
       </section>
     </>
   );
